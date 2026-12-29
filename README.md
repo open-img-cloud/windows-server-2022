@@ -34,7 +34,7 @@ licensed), on a Linux host with KVM.
 What you get, per build: one compressed, sysprepped `qcow2` with
 
 - Windows Server 2022, Standard or Datacenter (Desktop Experience or
-  Core); Windows Server 2025 has its own repository, `windows-server-2025`;
+  Core);
 - BIOS (i440fx) or UEFI (q35 + OVMF) boot;
 - VirtIO drivers (storage virtio-blk and virtio-scsi, network, balloon,
   serial, RNG, ...) and the QEMU guest agent;

@@ -4,10 +4,10 @@
 variable "windows_version" {
   type        = string
   default     = "2022"
-  description = "Windows Server release. This repository builds 2022 only; 2025 has its own repository (windows-server-2025)."
+  description = "Windows Server release. This repository builds 2022 only."
   validation {
     condition     = var.windows_version == "2022"
-    error_message = "This repository builds Windows Server 2022 only (2025: windows-server-2025)."
+    error_message = "This repository builds Windows Server 2022 only."
   }
 }
 
