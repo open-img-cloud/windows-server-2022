@@ -16,7 +16,7 @@ set -euo pipefail
 version="${1:-2022}"
 case "$version" in
   2022) osdir=2k22 ;;
-  *) echo "usage: $0 [2022] (Windows Server 2025: see windows-server-2025)" >&2; exit 2 ;;
+  *) echo "usage: $0 [2022]" >&2; exit 2 ;;
 esac
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
