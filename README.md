@@ -9,7 +9,6 @@
 <p align="center">
   <a href="https://github.com/open-img-cloud/windows-server-2022/actions/workflows/lint.yml"><img alt="Lint" src="https://github.com/open-img-cloud/windows-server-2022/actions/workflows/lint.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="License GPL-2.0" src="https://img.shields.io/badge/license-GPL--2.0-555"></a>
-  <img alt="Status: work in progress" src="https://img.shields.io/badge/status-work%20in%20progress-orange">
 </p>
 
 <p align="center">
@@ -21,8 +20,8 @@
 
 > [!WARNING]
 > **Build your own: no published image.** Windows Server is not part of the
-> [openimages.cloud catalog](https://openimages.cloud/images/): nothing is signed, boot-tested
-> or published from this repository. It is a kit to build your own image from your own ISO.
+> [openimages.cloud catalog](https://openimages.cloud/images/): nothing is signed or
+> published from this repository. It is a kit to build your own image from your own ISO.
 
 **openimages.cloud does not publish Windows images.** Microsoft's
 evaluation license lets you install and test the software, not
