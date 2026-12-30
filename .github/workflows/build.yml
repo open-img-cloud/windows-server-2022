@@ -40,7 +40,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 300
+    timeout-minutes: 210
     env:
       CHECKPOINT_DISABLE: "1"
       EDITION: ${{ inputs.edition }}
@@ -92,8 +92,10 @@ jobs:
 
       - name: Build
         # Packer can hang after its own provisioner timeout (WinRM cancel):
-        # end the step instead of waiting for the job limit.
-        timeout-minutes: ${{ inputs.updates && 240 || 90 }}
+        # end the step instead of waiting for the job limit. Windows can also
+        # freeze while it installs updates. A good build with updates takes 60
+        # to 100 minutes.
+        timeout-minutes: ${{ inputs.updates && 150 || 90 }}
         env:
           # packer init lists plugin releases on the GitHub API: anonymous
           # calls from shared runner addresses hit the rate limit.
