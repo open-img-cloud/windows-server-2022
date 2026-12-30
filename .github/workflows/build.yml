@@ -1,19 +1,14 @@
-# Test build of the kit on a GitHub-hosted runner (KVM): downloads the
-# Microsoft evaluation ISO, builds the image with scripts/build.sh, boots it
-# once with scripts/smoke.sh.
+# Build of the image on a GitHub-hosted runner (KVM): fetches the Microsoft
+# evaluation ISO pinned in iso.sha256 from the project's private ISO vault,
+# builds with scripts/build.sh, boots the image once with scripts/smoke.sh,
+# and stores it in the PRIVATE bucket of this version.
 #
-# Nothing is published: openimages.cloud does not redistribute Windows images
-# (see README, Licensing and activation). The image is kept only when
-# keep_image is set, as a workflow artifact for one day, for the person who
-# ran the workflow to test it on their own cloud.
+# Nothing is published, and the image is never a workflow artifact (anyone
+# signed in to GitHub can download the artifacts of a public repository):
+# Windows evaluation media must not be redistributed (see README).
 name: Build
 
 on:
-  # TEMPORARY: lets the branch of the first pull request run a build before
-  # the workflow exists on main (workflow_dispatch needs it there). Removed
-  # before merging.
-  push:
-    branches: [feat/build-your-own]
   workflow_dispatch:
     inputs:
       edition:
@@ -29,17 +24,17 @@ on:
       updates:
         description: Install Windows Updates (adds 30 to 120 minutes)
         type: boolean
-        default: false
-      keep_image:
-        description: Keep the qcow2 as an artifact for one day (never published)
+        default: true
+      store_image:
+        description: Store the image in the private bucket of this version
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: build-2022-${{ inputs.edition || 'standard' }}-${{ inputs.firmware || 'uefi' }}
+  group: build-${{ inputs.edition }}-${{ inputs.firmware }}
   cancel-in-progress: false
 
 jobs:
@@ -48,12 +43,9 @@ jobs:
     timeout-minutes: 300
     env:
       CHECKPOINT_DISABLE: "1"
-      VERSION: "2022"
-      EDITION: ${{ inputs.edition || 'standard' }}
-      # TEMPORARY: uefi for the push trigger of the first pull request (bios
-      # already tested); manual runs always pass inputs.firmware.
-      FIRMWARE: ${{ inputs.firmware || 'uefi' }}
-      NAME: windows-server-2022-${{ inputs.edition || 'standard' }}-${{ inputs.firmware || 'uefi' }}
+      EDITION: ${{ inputs.edition }}
+      FIRMWARE: ${{ inputs.firmware }}
+      NAME: windows-server-2022-${{ inputs.edition }}-${{ inputs.firmware }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6
 
@@ -96,7 +88,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/vault"
           "$RUNNER_TEMP/vault/bin/pip" install --quiet boto3
-          "$RUNNER_TEMP/vault/bin/python" scripts/ci/fetch-iso.py iso.sha256 "$WORK/windows.iso"
+          "$RUNNER_TEMP/vault/bin/python" scripts/ci/fetch-vault.py iso.sha256 "$WORK/iso"
 
       - name: Build
         # Packer can hang after its own provisioner timeout (WinRM cancel):
@@ -112,15 +104,24 @@ jobs:
           # where Windows Setup stopped).
           mkdir -p "$WORK/screens"
           python3 -I scripts/ci/screenshots.py "$WORK/qmp.sock" "$WORK/screens" 120 &
-          args=(--iso "$WORK/windows.iso" --edition "$EDITION" --firmware "$FIRMWARE")
+          args=(--iso "$WORK"/iso/*.iso --edition "$EDITION" --firmware "$FIRMWARE")
           [ "${{ inputs.updates }}" = "true" ] || args+=(--no-updates)
           scripts/build.sh "${args[@]}" -- -var "output_dir=$WORK/output" -var memory=8192 -var cpus=4 \
             -var "qmp_socket=$WORK/qmp.sock"
-          rm -f "$WORK/windows.iso"
+          rm -rf "$WORK/iso"
           ls -l "$WORK/output/$NAME"
 
       - name: Boot test
         run: scripts/smoke.sh "$WORK/output/$NAME/$NAME.qcow2" "$FIRMWARE" 40
+
+      - name: Store the image in the private bucket
+        if: inputs.store_image
+        env:
+          OIC_ISO_VAULT_KEY_ID: ${{ secrets.OIC_ISO_VAULT_KEY_ID }}
+          OIC_ISO_VAULT_SECRET: ${{ secrets.OIC_ISO_VAULT_SECRET }}
+        run: |
+          "$RUNNER_TEMP/vault/bin/python" scripts/ci/store-image.py \
+            "$WORK/output/$NAME/$NAME.qcow2" "$(date -u +%Y%m%d)-${GITHUB_SHA::7}"
 
       - name: Summary
         if: always()
@@ -128,22 +129,16 @@ jobs:
           {
             echo "### $NAME"
             echo
-            echo "- ISO: \`$(cut -d' ' -f1 "$WORK/iso.sha256" 2>/dev/null || echo n/a)\`"
+            echo "- ISO: \`$(cut -d' ' -f1 iso.sha256)\`"
             if [ -f "$WORK/output/$NAME/$NAME.qcow2" ]; then
               echo "- Image: $(du -h "$WORK/output/$NAME/$NAME.qcow2" | cut -f1), \`$(cut -d' ' -f1 "$WORK/output/$NAME/$NAME.qcow2.sha256" 2>/dev/null || echo n/a)\`"
             fi
             echo "- Windows Update: ${{ inputs.updates }}"
-            echo "- Image kept as artifact: ${{ inputs.keep_image }} (one day, never published)"
+            echo "- Not published: the image only goes to the private bucket windows-server-2022."
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7
-        if: inputs.keep_image
-        with:
-          name: ${{ env.NAME }}
-          path: ${{ env.WORK }}/output/${{ env.NAME }}/
-          retention-days: 1
-          compression-level: 0
-
+      # Console screenshots, to see where a failed build stopped. No image
+      # here, only pictures of the console.
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7
         if: failure() || cancelled()
         with:

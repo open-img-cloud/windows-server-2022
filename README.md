@@ -431,7 +431,10 @@ packer/
 scripts/
   build.sh                   Linux entry point
   fetch-virtio.sh            VirtIO drivers for 2022 (2k22)
-  ci/fetch-iso.py            CI: pinned ISO from the ISO vault (read-only key)
+  packer-init.sh             packer init, with a fallback for the qemu plugin
+  ci/fetch-vault.py          CI: pinned files from a private bucket (sha256 checked)
+  ci/store-image.py          CI: stores the image in the private bucket
+  ci/openstack-test.sh       CI: test of a stored image on a real OpenStack
   smoke.sh                   boot test of a built image (guest agent)
   metadata-server.py         minimal Nova metadata API for smoke.sh
   build-all-editions.ps1     Windows host entry point (imaging tools)
@@ -442,7 +445,8 @@ config/
   {standard,datacenter}-{bios,uefi}.ini  imaging tools configuration
 unattended/Unattend.xml      sysprep answer file
 .github/workflows/lint.yml   static checks
-.github/workflows/build.yml  manual test build on a GitHub runner (nothing published)
+.github/workflows/build.yml  manual build on a GitHub runner (nothing published)
+.github/workflows/openstack-test.yml  manual OpenStack test of a stored image
 iso.sha256                   ISO used by the CI build: sha256 and path in the vault
 ```
 
@@ -456,13 +460,19 @@ secrets and without any Windows media: `packer fmt -check`,
 PowerShell parsing of every `.ps1`, and a check that no em dash slipped
 in.
 
-`.github/workflows/build.yml` is a manual test build on a GitHub-hosted
-runner with KVM: it fetches the Microsoft evaluation ISO pinned in
-`iso.sha256` (path and sha256) from the project's private ISO vault, runs
-`scripts/build.sh`, then `scripts/smoke.sh`. Nothing is published. The
-image can be kept as a workflow artifact for one day (`keep_image`), for
-the person who ran the workflow to test it on their own cloud under the
-evaluation license.
+`.github/workflows/build.yml` is a manual build on a GitHub-hosted runner
+with KVM: it fetches the Microsoft evaluation ISO pinned in `iso.sha256`
+(path and sha256) from the project's private ISO vault, runs
+`scripts/build.sh`, then `scripts/smoke.sh`, and stores the image in
+another private bucket, `windows-server-2022`. The image is never a
+workflow artifact, and never published.
+
+`.github/workflows/openstack-test.yml` is a manual test of a stored image
+on a real OpenStack (Infomaniak Public Cloud, `scripts/ci/openstack-test.sh`):
+private Glance image with the properties above, hostname from the Nova
+metadata server, password readable with `nova get-password`, and an RDP
+logon with it (a wrong one is refused). Everything it creates is deleted at
+the end, and the password is masked in the logs.
 
 Please report your results on your own clouds (version, edition,
 firmware, OpenStack or Proxmox version) in an issue.
