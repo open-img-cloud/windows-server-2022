@@ -86,7 +86,7 @@ if [ -n "$product_key" ]; then
 fi
 
 cd "$repo_root/packer"
-packer init .
+"$repo_root/scripts/packer-init.sh"
 packer validate \
   -var "iso_path=$iso" -var "windows_version=$version" -var "edition=$edition" \
   -var "firmware=$firmware" "${ovmf_args[@]}" .

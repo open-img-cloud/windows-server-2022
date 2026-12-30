@@ -70,8 +70,9 @@ source "qemu" "windows" {
   headless    = var.headless
 
   # Optional QMP socket, used by the CI to take screenshots of the console.
-  qmp_enable      = var.qmp_socket != ""
-  qmp_socket_path = var.qmp_socket != "" ? var.qmp_socket : null
+  # Not qmp_enable: Packer stays connected to that socket, and QEMU serves
+  # one QMP client at a time.
+  qemuargs = var.qmp_socket != "" ? [["-qmp", "unix:${var.qmp_socket},server=on,wait=off"]] : []
 
   # BIOS: i440fx, the Nova and Proxmox default. UEFI: q35 + OVMF without
   # Secure Boot (set efi_firmware_code to a .secboot/.ms file to change that).
